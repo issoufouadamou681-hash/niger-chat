@@ -38,6 +38,12 @@ input { flex: 1; min-width: 0; padding: 10px; font-size: 16px; }
   const chat = document.getElementById("chat");
   const zone = document.getElementById("messages");
   const saisie = document.getElementById("saisie");
+  let moi = "";
+  try { moi = localStorage.getItem("nom") || ""; } catch (e) {}
+  if (!moi) {
+    moi = (prompt("Quel est votre nom ?") || "").trim().slice(0, 20) || "Anonyme";
+    try { localStorage.setItem("nom", moi); } catch (e) {}
+  }
   try {
     const url = "https://www.gstatic.com/firebasejs/10.12.2/";
     const { initializeApp } = await import(url + "firebase-app.js");
@@ -67,7 +73,7 @@ input { flex: 1; min-width: 0; padding: 10px; font-size: 16px; }
         resultat.forEach(doc => {
           const m = doc.data();
           const p = document.createElement("p");
-          p.textContent = m.texte;
+          p.textContent = (m.auteur ? m.auteur + " : " : "") + m.texte;
           if (m.uid === user.uid) p.className = "moi";
           zone.appendChild(p);
         });
@@ -80,10 +86,10 @@ input { flex: 1; min-width: 0; padding: 10px; font-size: 16px; }
       const texte = saisie.value.trim();
       if (!texte) return;
       saisie.value = "";
-      addDoc(messagesDe(nom), { texte, uid: user.uid, date: serverTimestamp() })
+      addDoc(messagesDe(nom), { texte, auteur: moi, uid: user.uid, date: serverTimestamp() })
         .catch(err => alert("Erreur : " + err.message));
     };
-    etat.textContent = "Connecté";
+    etat.textContent = "Connecté : " + moi;
   } catch (err) {
     etat.textContent = "Erreur : " + err.message;
   }
