@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niger Chat</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #fff; color: #17211b; }
+header { background: #08752a; color: #fff; padding: 16px; border-bottom: 5px solid #e05206; }
+ul { list-style: none; }
+li { padding: 20px 16px; border-bottom: 1px solid #e6ebe7; font-size: 20px; font-weight: bold; }
+#chat { position: fixed; inset: 0; background: #eef3ef; display: flex; flex-direction: column; }
+#chat[hidden] { display: none; }
+button { border: 0; border-radius: 8px; padding: 10px 14px; background: #e05206; color: #fff; font-size: 16px; }
+#messages { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+#messages p { align-self: flex-start; max-width: 80%; padding: 10px; border-radius: 10px; background: #fff; overflow-wrap: anywhere; }
+#messages p.moi { align-self: flex-end; background: #cdeed4; }
+form { display: flex; gap: 8px; padding: 10px; background: #fff; }
+input { flex: 1; min-width: 0; padding: 10px; font-size: 16px; }
+</style>
+</head>
+<body>
+<header><h1>Niger Chat</h1><p id="etat">Connexion en cours…</p></header>
+<ul id="liste">
+  <li data-nom="Amina">Amina</li>
+  <li data-nom="Moussa">Moussa</li>
+  <li data-nom="Famille">Famille</li>
+</ul>
+<section id="chat" hidden>
+  <header><button id="retour" type="button">Retour</button> <strong id="titre"></strong></header>
+  <div id="messages"></div>
+  <form><input id="saisie" placeholder="Votre message" maxlength="1000" autocomplete="off"><button>Envoyer</button></form>
+</section>
+<script>
+(async () => {
+  const etat = document.getElementById("etat");
+  const chat = document.getElementById("chat");
+  const zone = document.getElementById("messages");
+  const saisie = document.getElementById("saisie");
+  try {
+    const url = "https://www.gstatic.com/firebasejs/10.12.2/";
+    const { initializeApp } = await import(url + "firebase-app.js");
+    const { getAuth, signInAnonymously } = await import(url + "firebase-auth.js");
+    const { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } = await import(url + "firebase-firestore.js");
+    const app = initializeApp({
+      apiKey: "AIzaSyCM5g8SuhYRXvCTHcF_XnSdG6Wsl9nz8RE",
+      authDomain: "whatsapp-niger.firebaseapp.com",
+      projectId: "whatsapp-niger",
+      appId: "1:194538201628:web:c72382a24d49d4c4f8f5d9"
+    });
+    const { user } = await signInAnonymously(getAuth(app));
+    const db = getFirestore(app);
+    const messagesDe = nom => collection(db, "discussions", nom, "messages");
+    let nom, arreter;
+
+    document.getElementById("liste").onclick = e => {
+      const li = e.target.closest("li");
+      if (!li) return;
+      nom = li.dataset.nom;
+      document.getElementById("titre").textContent = nom;
+      chat.hidden = false;
+      zone.textContent = "";
+      if (arreter) arreter();
+      arreter = onSnapshot(query(messagesDe(nom), orderBy("date")), resultat => {
+        zone.textContent = "";
+        resultat.forEach(doc => {
+          const m = doc.data();
+          const p = document.createElement("p");
+          p.textContent = m.texte;
+          if (m.uid === user.uid) p.className = "moi";
+          zone.appendChild(p);
+        });
+        zone.scrollTop = zone.scrollHeight;
+      }, err => alert("Erreur : " + err.message));
+    };
+    document.getElementById("retour").onclick = () => chat.hidden = true;
+    chat.querySelector("form").onsubmit = e => {
+      e.preventDefault();
+      const texte = saisie.value.trim();
+      if (!texte) return;
+      saisie.value = "";
+      addDoc(messagesDe(nom), { texte, uid: user.uid, date: serverTimestamp() })
+        .catch(err => alert("Erreur : " + err.message));
+    };
+    etat.textContent = "Connecté";
+  } catch (err) {
+    etat.textContent = "Erreur : " + err.message;
+  }
+})();
+</script>
+</body>
+</html>
